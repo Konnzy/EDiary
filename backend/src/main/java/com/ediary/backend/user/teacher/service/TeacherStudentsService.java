@@ -1,8 +1,11 @@
 package com.ediary.backend.user.teacher.service;
 
+import com.ediary.backend.common.error.ApplicationException;
 import com.ediary.backend.schedule.repository.ScheduleRepository;
 import com.ediary.backend.schedule.service.SchedulePeriod;
 import com.ediary.backend.user.entity.StudentParentLink;
+import com.ediary.backend.user.profile.entity.UserAvatar;
+import com.ediary.backend.user.profile.repository.UserAvatarRepository;
 import com.ediary.backend.user.repository.StudentParentLinkRepository;
 import com.ediary.backend.user.repository.StudentProfileRepository;
 import com.ediary.backend.user.teacher.dto.TeacherStudentResponse;
@@ -15,6 +18,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,11 +28,12 @@ public class TeacherStudentsService {
     private final ScheduleRepository scheduleRepository;
     private final StudentProfileRepository studentRepository;
     private final StudentParentLinkRepository parentRepository;
+    private final UserAvatarRepository avatarRepository;
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public List<TeacherStudentResponse> find(String login) {
-        String year = SchedulePeriod.academicYear(LocalDate.now(clock));
+        String year = currentAcademicYear();
         Map<Long, Map<Long, TeacherStudentResponse.Subject>> subjectsByClass = new LinkedHashMap<>();
         for (var entry : scheduleRepository.findJournalAssignmentsForTeacher(login, year)) {
             if (!entry.isActive()) continue;
@@ -43,6 +48,8 @@ public class TeacherStudentsService {
         var parentsByStudent = parentRepository.findAllByStudent_IdInOrderByPrimaryContactDesc(
             students.stream().map(student -> student.getId()).toList())
             .stream().collect(Collectors.groupingBy(link -> link.getStudent().getId()));
+        var avatarUserIds = avatarRepository.findUserIdsWithAvatars(
+            students.stream().map(student -> student.getUser().getId()).toList());
         return students.stream().map(student -> new TeacherStudentResponse(
             student.getId(), student.getUser().getId(),
             fullName(student.getSurname(), student.getName(), student.getPatronymic()),
@@ -50,8 +57,19 @@ public class TeacherStudentsService {
             subjectsByClass.get(student.getSchoolClass().getId()).values().stream()
                 .sorted(Comparator.comparing(TeacherStudentResponse.Subject::name)).toList(),
             parentsByStudent.getOrDefault(student.getId(), List.of()).stream()
-                .map(TeacherStudentsService::parentContact).toList()
+                .map(TeacherStudentsService::parentContact).toList(),
+            avatarUserIds.contains(student.getUser().getId())
         )).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public UserAvatar findAvatar(String login, Long studentId) {
+        return avatarRepository.findStudentAvatarForTeacher(studentId, login, currentAcademicYear())
+            .orElseThrow(() -> new ApplicationException(HttpStatus.NOT_FOUND, "AVATAR_NOT_FOUND", "Фото профілю не знайдено"));
+    }
+
+    private String currentAcademicYear() {
+        return SchedulePeriod.academicYear(LocalDate.now(clock));
     }
 
     private static TeacherStudentResponse.ParentContact parentContact(StudentParentLink link) {

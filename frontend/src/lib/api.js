@@ -171,6 +171,7 @@ export const teacherDashboardApi = {
 
 export const teacherStudentsApi = {
   find: () => request("/teacher/students"),
+  avatarUrl: (studentId) => `${API_BASE_URL}/teacher/students/${studentId}/avatar`,
 };
 
 export const teacherClassApi = {

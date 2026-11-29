@@ -103,12 +103,11 @@ function FilterSelect({ id, label, value, onChange, options, emptyLabel }) {
 }
 
 function StudentCard({ student }) {
-  const initials = student.fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("");
   const messageParams = new URLSearchParams({ recipient: student.fullName, recipientId: String(student.userId) });
   return (
     <article className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white p-5 shadow-[0_12px_36px_-30px_rgba(15,23,42,0.45)]">
       <div className="flex items-start gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600" aria-hidden="true">{initials}</div>
+        <StudentAvatar student={student} />
         <div className="min-w-0"><h2 className="break-words text-[0.92rem] font-bold leading-5 text-slate-900">{student.fullName}</h2><span className="mt-2 inline-block rounded-md bg-slate-100 px-2 py-1 text-[0.72rem] font-medium text-slate-600">{student.className} клас</span></div>
       </div>
       <div className="mt-4 border-t border-slate-200 pt-4">
@@ -122,6 +121,18 @@ function StudentCard({ student }) {
       <div className="mt-auto pt-5"><Link to={`/teacher/messages?${messageParams}`} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-slate-800 px-3 py-2 text-[0.8rem] font-semibold text-white hover:bg-slate-700" aria-label={`Написати повідомлення: ${student.fullName}`}><Send className="h-4 w-4 shrink-0" aria-hidden="true" />Написати повідомлення</Link></div>
     </article>
   );
+}
+
+function StudentAvatar({ student }) {
+  const [failed, setFailed] = useState(false);
+  if (student.hasAvatar && !failed) {
+    return <img src={teacherStudentsApi.avatarUrl(student.id)} alt="" loading="lazy" decoding="async"
+      onError={() => setFailed(true)} className="h-12 w-12 shrink-0 rounded-full border border-slate-200 object-cover" />;
+  }
+
+  const initials = student.fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("");
+  return <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600"
+    aria-hidden="true">{initials}</div>;
 }
 
 function TopBar() {

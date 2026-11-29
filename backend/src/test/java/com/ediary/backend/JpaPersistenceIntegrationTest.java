@@ -28,6 +28,8 @@ import com.ediary.backend.user.admin.repository.UserImportLockRepository;
 import com.ediary.backend.user.admin.entity.UserImportLock;
 import com.ediary.backend.user.entity.*;
 import com.ediary.backend.user.profile.service.ProfileService;
+import com.ediary.backend.user.profile.entity.UserAvatar;
+import com.ediary.backend.user.profile.repository.UserAvatarRepository;
 import com.ediary.backend.user.teacher.controller.StudentTeachersController;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -72,6 +74,7 @@ class JpaPersistenceIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
     @Autowired ProfileService profiles;
     @Autowired StudentTeachersController teachers;
+    @Autowired UserAvatarRepository avatars;
 
     @Test
     void classroomAndFamilyLinksDetermineContactsAndHomeroomAvatarAccess() throws Exception {
@@ -146,6 +149,7 @@ class JpaPersistenceIntegrationTest {
         assertThat(subjects.hasSchedule(subject.getId())).isTrue();
         assertThat(subjects.isTeacherAssignmentUsedInSchedule(subject.getId(), subjectTeacher.getId())).isTrue();
         verifyHomeroomAvatarAccess(teacher, subjectTeacher, student, parent);
+        verifyStudentAvatarAccess(teacher, entry, student);
 
         var lesson = new Lesson();
         lesson.setScheduleEntry(entry);
@@ -166,6 +170,26 @@ class JpaPersistenceIntegrationTest {
         assertThatThrownBy(() -> policies.save(subject.getId(), new Policy(Mode.PASS_FAIL, false, false)))
             .isInstanceOfSatisfying(ApplicationException.class, error ->
                 assertThat(error.getCode()).isEqualTo("ASSESSMENT_POLICY_HAS_RESULTS"));
+    }
+
+    private void verifyStudentAvatarAccess(TeacherProfile homeroom, ScheduleEntry entry, StudentProfile student) {
+        var avatar = new UserAvatar();
+        avatar.setUser(student.getUser());
+        avatar.setContentType("image/jpeg");
+        avatar.setImageData(new byte[] {1, 2, 3});
+        avatar.setUpdatedAt(NOW);
+        entities.persist(avatar);
+        entities.flush();
+
+        String assignedTeacher = entry.getTeacher().getUser().getLogin();
+        assertThat(avatars.findUserIdsWithAvatars(List.of(student.getUser().getId(), -1L)))
+            .containsExactly(student.getUser().getId());
+        assertThat(avatars.findStudentAvatarForTeacher(student.getId(), assignedTeacher, YEAR))
+            .contains(avatar);
+        assertThat(avatars.findStudentAvatarForTeacher(student.getId(), homeroom.getUser().getLogin(), YEAR))
+            .isEmpty();
+        assertThat(avatars.findStudentAvatarForTeacher(student.getId(), assignedTeacher, "2097/2098"))
+            .isEmpty();
     }
 
     private void verifyHomeroomAvatarAccess(TeacherProfile homeroom, TeacherProfile other,

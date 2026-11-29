@@ -106,3 +106,27 @@ test("an empty teacher roster can be exited even when the session already expire
   await page.getByRole("button",{name:"Вийти",exact:true}).click();
   await expect.poll(()=>router.state.location.pathname).toBe("/login");
 });
+
+test("the teacher roster displays available photos and uses initials when a photo fails", async () => {
+  expect(teacherStudentsApi.avatarUrl(7)).toMatch(/\/teacher\/students\/7\/avatar$/);
+  const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>')}`;
+  const url = vi.spyOn(teacherStudentsApi, "avatarUrl").mockReturnValue(photo);
+  const student = { id: 7, userId: 20, fullName: "Гнатюк Леся", classId: 1, className: "9-А", subjects: [], parents: [], hasAvatar: true };
+  vi.spyOn(teacherStudentsApi, "find").mockResolvedValue([
+    student, { ...student, id: 8, userId: 21, fullName: "Сидоренко Олег", hasAvatar: false },
+  ]);
+  vi.spyOn(userNotificationApi, "feed").mockResolvedValue({ items: [], unreadCount: 0 });
+  render(<TeacherStudentsPage />, "TEACHER");
+
+  await expect.element(page.getByRole("heading", { name: student.fullName })).toBeVisible();
+  const [withPhoto, withoutPhoto] = container.querySelectorAll("article");
+  const image = withPhoto.querySelector("img");
+  await expect(image.decode()).resolves.toBeUndefined();
+  expect(url).toHaveBeenCalledExactlyOnceWith(student.id);
+  expect(withoutPhoto.querySelector("img")).toBeNull();
+  expect(withoutPhoto.textContent).toContain("СО");
+
+  image.dispatchEvent(new Event("error"));
+  await expect.poll(() => withPhoto.querySelector("img")).toBeNull();
+  expect(withPhoto.textContent).toContain("ГЛ");
+});
