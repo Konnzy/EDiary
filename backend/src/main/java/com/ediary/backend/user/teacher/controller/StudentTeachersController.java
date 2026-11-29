@@ -35,13 +35,13 @@ public class StudentTeachersController {
     @GetMapping("/student/teachers/{teacherId}/avatar")
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<byte[]> studentAvatar(@PathVariable Long teacherId, Authentication authentication) {
-        return imageResponse(service.homeroomAvatarForStudent(authentication.getName(), teacherId));
+        return imageResponse(service.teacherAvatarForStudent(authentication.getName(), teacherId));
     }
 
     @GetMapping("/parent/children/{studentId}/teachers/{teacherId}/avatar")
     @PreAuthorize("hasRole('PARENT')")
     public ResponseEntity<byte[]> parentAvatar(@PathVariable Long studentId, @PathVariable Long teacherId, Authentication authentication) {
-        return imageResponse(service.homeroomAvatarForParent(authentication.getName(), studentId, teacherId));
+        return imageResponse(service.teacherAvatarForParent(authentication.getName(), studentId, teacherId));
     }
 
     private ResponseEntity<byte[]> imageResponse(UserAvatar avatar) {

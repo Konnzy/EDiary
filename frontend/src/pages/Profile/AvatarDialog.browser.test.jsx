@@ -174,15 +174,16 @@ test("updates the teacher profile after uploading and removing its photo", async
   expect(remove).toHaveBeenCalledOnce();
 });
 
-test("shows the class teacher photo and restores initials if the image fails", async () => {
-  expect(learnerTeachersApi.homeroomAvatarUrl(7)).toMatch(/\/student\/teachers\/7\/avatar$/);
-  expect(learnerTeachersApi.homeroomAvatarUrl(7, 13)).toMatch(/\/parent\/children\/13\/teachers\/7\/avatar$/);
+test("shows the teacher photos and restores initials if the image fails", async () => {
+  expect(learnerTeachersApi.avatarUrl(7)).toMatch(/\/student\/teachers\/7\/avatar$/);
+  expect(learnerTeachersApi.avatarUrl(7, 13)).toMatch(/\/parent\/children\/13\/teachers\/7\/avatar$/);
   const imageUrl = URL.createObjectURL(await photo(24, 24));
-  const avatarUrl = vi.spyOn(learnerTeachersApi, "homeroomAvatarUrl").mockReturnValue(imageUrl);
+  const avatarUrl = vi.spyOn(learnerTeachersApi, "avatarUrl").mockReturnValue(imageUrl);
   vi.spyOn(window, "fetch").mockImplementation(async (url) => {
     if (new URL(url, window.location.href).pathname.endsWith("/student/teachers")) {
       return Response.json({
-        className: "9-А", teachers: [],
+        className: "9-А",
+        teachers: [{ id: 8, userId: 21, fullName: "Бойко Микола", hasAvatar: true, subjects: [] }],
         homeroomTeacher: { id: 7, userId: 20, fullName: "Гнатюк Леся", hasAvatar: true, subjects: [] },
       });
     }
@@ -195,6 +196,10 @@ test("shows the class teacher photo and restores initials if the image fails", a
     const image = card.querySelector("img");
     await expect(image.decode()).resolves.toBeUndefined();
     expect(avatarUrl).toHaveBeenCalledWith(7, "");
+    const subjectTeacher = document.querySelector("article + article") ?? [...document.querySelectorAll("article")]
+      .find(item => item.textContent.includes("Бойко Микола"));
+    await expect(subjectTeacher.querySelector("img").decode()).resolves.toBeUndefined();
+    expect(avatarUrl).toHaveBeenCalledWith(8, "");
     image.dispatchEvent(new Event("error"));
     await expect.poll(() => card.querySelector("img")).toBeNull();
     expect(card.textContent).toContain("ГЛ");

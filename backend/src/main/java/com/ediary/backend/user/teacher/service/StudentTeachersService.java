@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -39,13 +40,13 @@ public class StudentTeachersService {
     }
 
     @Transactional(readOnly = true)
-    public UserAvatar homeroomAvatarForStudent(String login, Long teacherId) {
-        return homeroomAvatar(requireStudent(login), teacherId);
+    public UserAvatar teacherAvatarForStudent(String login, Long teacherId) {
+        return teacherAvatar(requireStudent(login), teacherId);
     }
 
     @Transactional(readOnly = true)
-    public UserAvatar homeroomAvatarForParent(String login, Long studentId, Long teacherId) {
-        return homeroomAvatar(parentAccess.requireAccessibleStudent(login, studentId), teacherId);
+    public UserAvatar teacherAvatarForParent(String login, Long studentId, Long teacherId) {
+        return teacherAvatar(parentAccess.requireAccessibleStudent(login, studentId), teacherId);
     }
 
     private StudentProfile requireStudent(String login) {
@@ -53,11 +54,13 @@ public class StudentTeachersService {
             HttpStatus.NOT_FOUND, "STUDENT_PROFILE_NOT_FOUND", "Профіль учня не знайдено"));
     }
 
-    private UserAvatar homeroomAvatar(StudentProfile student, Long teacherId) {
+    private UserAvatar teacherAvatar(StudentProfile student, Long teacherId) {
         var schoolClass = student.getSchoolClass();
-        var teacher = schoolClass == null ? null : schoolClass.getClassTeacher();
-        if (teacher != null && teacher.getId().equals(teacherId)) {
-            var avatar = avatars.findById(teacher.getUser().getId());
+        if (schoolClass != null) {
+            var homeroom = schoolClass.getClassTeacher();
+            var avatar = homeroom != null && homeroom.getId().equals(teacherId)
+                ? avatars.findById(homeroom.getUser().getId())
+                : avatars.findScheduledTeacherAvatar(teacherId, schoolClass.getId(), schoolClass.getAcademicYear().getValue());
             if (avatar.isPresent()) return avatar.get();
         }
         throw new ApplicationException(HttpStatus.NOT_FOUND, "AVATAR_NOT_FOUND", "Фото профілю не знайдено");
@@ -76,11 +79,14 @@ public class StudentTeachersService {
                 entry.getSubject().getId(), new StudentTeachersResponse.Subject(entry.getSubject().getId(), entry.getSubject().getTitle()));
         }
         var homeroom = schoolClass.getClassTeacher();
+        var userIds = Stream.concat(teachers.values().stream(), Stream.ofNullable(homeroom))
+            .map(teacher -> teacher.getUser().getId()).distinct().toList();
+        var avatarIds = userIds.isEmpty() ? Set.<Long>of() : avatars.findUserIdsWithAvatars(userIds);
         var homeroomResponse = homeroom == null ? null : response(homeroom, subjects.get(homeroom.getId()),
-            avatars.existsById(homeroom.getUser().getId()));
+            avatarIds.contains(homeroom.getUser().getId()));
         var items = teachers.values().stream()
             .filter(teacher -> homeroom == null || !teacher.getId().equals(homeroom.getId()))
-            .map(teacher -> response(teacher, subjects.get(teacher.getId()), false))
+            .map(teacher -> response(teacher, subjects.get(teacher.getId()), avatarIds.contains(teacher.getUser().getId())))
             .sorted(Comparator.comparing(StudentTeachersResponse.Teacher::fullName)).toList();
         return new StudentTeachersResponse(schoolClass.getDisplayName(), homeroomResponse, items);
     }

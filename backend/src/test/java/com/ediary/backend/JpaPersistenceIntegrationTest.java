@@ -218,8 +218,21 @@ class JpaPersistenceIntegrationTest {
             assertThatThrownBy(() -> teachers.studentAvatar(other.getId(), studentAuth))
                 .isInstanceOfSatisfying(ApplicationException.class, error -> assertThat(error.getCode()).isEqualTo("AVATAR_NOT_FOUND"));
 
+            String subjectTeacherLogin = other.getUser().getLogin();
+            context.setAuthentication(new TestingAuthenticationToken(subjectTeacherLogin, null, "ROLE_TEACHER"));
+            profiles.uploadAvatar(subjectTeacherLogin,
+                new MockMultipartFile("file", "avatar.jpg", "image/jpeg", image.toByteArray()));
+            context.setAuthentication(studentAuth);
+            assertThat(teachers.student(studentAuth).teachers()).singleElement()
+                .satisfies(teacher -> assertThat(teacher.hasAvatar()).isTrue());
+            var subjectAvatar = teachers.studentAvatar(other.getId(), studentAuth);
+            assertThat(subjectAvatar.getBody()).containsExactly(profiles.findAvatar(subjectTeacherLogin).getImageData());
+            assertThat(avatars.findScheduledTeacherAvatar(other.getId(), -1L, YEAR)).isEmpty();
+
             context.setAuthentication(parentAuth);
             assertThat(teachers.parent(student.getId(), parentAuth).homeroomTeacher().hasAvatar()).isTrue();
+            assertThat(teachers.parentAvatar(student.getId(), other.getId(), parentAuth).getBody())
+                .isEqualTo(subjectAvatar.getBody());
             assertThat(teachers.parentAvatar(student.getId(), homeroom.getId(), parentAuth).getBody()).isEqualTo(avatar.getBody());
             assertThatThrownBy(() -> teachers.parentAvatar(-1L, homeroom.getId(), parentAuth))
                 .isInstanceOfSatisfying(ApplicationException.class, error -> assertThat(error.getCode()).isEqualTo("PARENT_CHILD_NOT_FOUND"));
