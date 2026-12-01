@@ -40,7 +40,6 @@ public record CreateRegistrationRequest(
     @Size(max = 100, message = "Email не може перевищувати 100 символів")
     String email,
 
-    @NotBlank(message = "Введіть номер телефону")
     @Pattern(
         regexp = "^(?:\\+?380)?[0-9 ()-]{9,18}$",
         message = "Некоректний формат номера телефону"
@@ -67,4 +66,7 @@ public record CreateRegistrationRequest(
     @AssertTrue(message = "Потрібно погодитися з умовами користування")
     boolean termsAccepted
 ) {
+    public CreateRegistrationRequest {
+        if (role == UserRole.STUDENT) phone = null;
+    }
 }

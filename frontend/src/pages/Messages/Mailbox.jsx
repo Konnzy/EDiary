@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Inbox, Loader2, PenLine, RefreshCw, Search, Send, Star } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Inbox, Loader2, PenLine, RefreshCw, Search, Send, Star } from "lucide-react";
 import { Alert } from "@/components/ui/alert.jsx";
 import { messagesApi } from "@/lib/api.js";
 import { newRequestId } from "@/lib/diagnostics.js";
@@ -78,7 +78,11 @@ export function Mailbox({initialRecipient="",initialRecipientId="",initialMessag
                 : !error && mailbox?.messages.content.length===0?<p className="px-5 py-12 text-center text-sm text-slate-500">{tab==="inbox"?"Вхідних повідомлень поки немає":tab==="sent"?"Вихідних повідомлень поки немає":"Важливих повідомлень поки немає"}</p>
                   : <ul className="max-h-[640px] divide-y divide-slate-100 overflow-y-auto">{mailbox?.messages.content.map(item=><li key={item.id}><button type="button" onClick={()=>open(item.id)} className={cn("block w-full min-w-0 px-4 py-4 text-left hover:bg-slate-50",detail?.id===item.id&&"bg-slate-50")}>
                     <div className="flex items-center gap-2"><p className={cn("min-w-0 flex-1 truncate text-[0.82rem] text-slate-800",!item.read&&item.incoming?"font-bold":"font-medium")}>{item.subject}</p>{item.important&&item.incoming?<Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Важливе" />:null}{!item.read&&item.incoming?<span className="h-2 w-2 shrink-0 rounded-full bg-sky-600" aria-label="Непрочитане" />:null}</div>
-                    <p className="mt-1 truncate text-xs text-slate-500">{(item.incoming?item.sender:item.receiver).fullName}</p><time className="mt-1 block text-[0.68rem] text-slate-400">{dateLabel(item.createdAt)}</time>
+                    <p className="mt-1 truncate text-xs text-slate-500">{(item.incoming?item.sender:item.receiver).fullName}</p>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <time className="text-[0.68rem] text-slate-400">{dateLabel(item.createdAt)}</time>
+                      {tab === "sent" && <SentReadStatus read={item.read} />}
+                    </div>
                   </button></li>)}</ul>}
               {mailbox?.messages.totalPages>1?<nav aria-label="Сторінки повідомлень" className="flex items-center justify-between border-t border-slate-200 p-3 text-xs text-slate-500"><button className={commandClasses} title="Попередня сторінка" aria-label="Попередня сторінка" disabled={page===0||loading} onClick={()=>setPage(page-1)}><ChevronLeft className="h-4 w-4" /></button><span>{page+1} / {mailbox.messages.totalPages}</span><button className={commandClasses} title="Наступна сторінка" aria-label="Наступна сторінка" disabled={mailbox.messages.last||loading} onClick={()=>setPage(page+1)}><ChevronRight className="h-4 w-4" /></button></nav>:null}
             </div>
@@ -96,6 +100,17 @@ export function Mailbox({initialRecipient="",initialRecipientId="",initialMessag
         </> : null}
     </div>
   </section>;
+}
+
+function SentReadStatus({ read }) {
+  const Icon = read ? CheckCheck : Check;
+  const label = read ? "Прочитано одержувачем" : "Надіслано, ще не прочитано";
+  return (
+    <span title={label} className={cn("inline-flex shrink-0 items-center", read ? "text-emerald-600" : "text-slate-500")}>
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 function ComposeForm({initialName,initialId,onSent}) {

@@ -173,7 +173,7 @@ function DesktopTable({ requests, onDecision }) {
         <tbody>
           {requests.map((request) => (
             <tr key={request.id} className="border-t border-slate-100 text-[0.8rem] text-slate-600 transition-colors hover:bg-slate-50/80">
-              <td className="px-5 py-4"><div className="font-bold text-slate-900">{formatFullName(request)}</div><div className="mt-1 text-[0.72rem] text-slate-400">{request.email} · {request.phone}</div></td>
+              <td className="px-5 py-4"><div className="font-bold text-slate-900">{formatFullName(request)}</div><div className="mt-1 text-[0.72rem] text-slate-400">{request.email}{request.phone ? ` · ${request.phone}` : ""}</div></td>
               <td className="px-4 py-4 font-semibold">{roleLabels[request.role]}</td>
               <td className="px-4 py-4">{requestContext(request)}</td>
               <td className="px-4 py-4 text-slate-400">{formatDate(request.submittedAt)}</td>
@@ -260,7 +260,7 @@ function DecisionDialog({ type, request, onClose, onCompleted }) {
         <div className="flex items-start justify-between gap-4"><div><h2 id="decision-title" className="text-[1.05rem] font-bold text-slate-950">{isApproval ? "Схвалити заявку" : "Відхилити заявку"}</h2><p className="mt-1 text-[0.8rem] text-slate-500">{formatFullName(request)} · {roleLabels[request.role]}</p></div><button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Закрити"><X className="h-4 w-4" /></button></div>
         <dl className="mt-5 grid grid-cols-1 gap-x-5 gap-y-3 border-y border-slate-100 py-4 text-[0.78rem] sm:grid-cols-2">
           <RequestDetail label="Електронна пошта" value={request.email} />
-          <RequestDetail label="Телефон" value={request.phone} />
+          {request.phone && <RequestDetail label="Телефон" value={request.phone} />}
           <RequestDetail label="Дата народження" value={formatDate(request.birthDate)} />
           <RequestDetail label={request.role === "TEACHER" ? "Предмет" : request.role === "PARENT" ? "Дитина" : "Клас"} value={requestContext(request)} />
         </dl>

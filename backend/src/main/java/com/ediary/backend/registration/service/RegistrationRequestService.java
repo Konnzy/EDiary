@@ -71,6 +71,7 @@ public class RegistrationRequestService {
             );
         }
 
+        String phone = role == UserRole.STUDENT ? null : normalizePhone(input.phone());
         String email = normalizeEmail(input.email());
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ApplicationException(
@@ -97,7 +98,7 @@ public class RegistrationRequestService {
             normalizeName(input.lastName()),
             normalizeOptionalName(input.patronymic()),
             email,
-            normalizePhone(input.phone()),
+            phone,
             input.birthDate(),
             role,
             requestedClass,
@@ -387,6 +388,9 @@ public class RegistrationRequestService {
     }
 
     private String normalizePhone(String value) {
+        if (value == null || value.isBlank()) {
+            throw new ApplicationException(HttpStatus.BAD_REQUEST, "PHONE_REQUIRED", "Введіть номер телефону");
+        }
         String digits = value.replaceAll("\\D", "");
         if (digits.startsWith("380") && digits.length() == 12) {
             return "+" + digits;

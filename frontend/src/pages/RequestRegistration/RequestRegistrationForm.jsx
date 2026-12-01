@@ -93,6 +93,10 @@ function calculateAge(birthDate, today = new Date()) {
   return age;
 }
 
+function requiresPhone(role) {
+  return role === "TEACHER" || role === "PARENT";
+}
+
 function validateForm(values) {
   const errors = {};
 
@@ -117,7 +121,7 @@ function validateForm(values) {
     errors.email = "Некоректний формат електронної пошти";
   }
 
-  if (values.phone.replace(/\D/g, "").length !== 9) {
+  if (requiresPhone(values.role) && values.phone.replace(/\D/g, "").length !== 9) {
     errors.phone = "Введіть номер у форматі XX XXX XX XX";
   }
 
@@ -197,6 +201,7 @@ export function RequestRegistrationForm() {
   const showErrors = submitted && !success;
   const isTeacher = form.role === "TEACHER";
   const isParent = form.role === "PARENT";
+  const showPhone = form.role !== "STUDENT";
   const classSubjectLabel = form.role ? (isTeacher ? "Предмет *" : "Клас *") : "Клас / Предмет *";
   const classSubjectPlaceholder = form.role
     ? isTeacher
@@ -210,7 +215,11 @@ export function RequestRegistrationForm() {
     setForm((current) => ({
       ...current,
       [field]: value,
-      ...(field === "role" ? { classSubject: "", parentLinkCode: "" } : null),
+      ...(field === "role" ? {
+        classSubject: "",
+        parentLinkCode: "",
+        phone: requiresPhone(value) ? current.phone : "",
+      } : null),
     }));
     setSuccess(false);
     setServerError("");
@@ -252,7 +261,7 @@ export function RequestRegistrationForm() {
         lastName: form.lastName.trim(),
         patronymic: form.patronymic.trim() || null,
         email: form.email.trim(),
-        phone: `+380${form.phone.replace(/\D/g, "")}`,
+        ...(requiresPhone(form.role) ? { phone: `+380${form.phone.replace(/\D/g, "")}` } : {}),
         birthDate: parseBirthDate(form.birthDate).iso,
         role: form.role,
         requestedClassId: form.role === "STUDENT" ? Number(form.classSubject) : null,
@@ -362,7 +371,7 @@ export function RequestRegistrationForm() {
               </IconInput>
             </Field>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className={cn("grid gap-5", showPhone && "sm:grid-cols-2")}>
               <Field id={emailId} label="Електронна пошта *" error={showErrors ? errors.email : ""}>
                 <IconInput icon={Mail}>
                   <Input
@@ -379,7 +388,7 @@ export function RequestRegistrationForm() {
                 </IconInput>
               </Field>
 
-              <Field id={phoneId} label="Номер телефону *" error={showErrors ? errors.phone : ""}>
+              {showPhone && <Field id={phoneId} label="Номер телефону *" error={showErrors ? errors.phone : ""}>
                 <div className="relative">
                   <Phone
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -401,7 +410,7 @@ export function RequestRegistrationForm() {
                     aria-invalid={Boolean(showErrors && errors.phone)}
                   />
                 </div>
-              </Field>
+              </Field>}
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">

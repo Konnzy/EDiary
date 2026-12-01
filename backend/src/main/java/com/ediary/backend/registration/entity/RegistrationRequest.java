@@ -48,7 +48,7 @@ public class RegistrationRequest {
     @Column(name = "request_email", nullable = false, length = 100)
     private String email;
 
-    @Column(name = "request_phone", nullable = false, length = 20)
+    @Column(name = "request_phone", length = 20)
     private String phone;
 
     @Column(name = "request_birthdate", nullable = false)

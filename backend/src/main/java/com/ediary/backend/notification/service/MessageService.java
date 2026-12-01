@@ -65,7 +65,9 @@ public class MessageService {
         var receiver=users.findById(request.recipientId()).orElseThrow(this::notFound);
         var message=new Message(); message.setSender(actor); message.setReceiver(receiver);
         message.setSubject(request.subject().trim()); message.setText(request.text().trim());
-        message.setClientRequestId(request.clientRequestId()); message.setCreatedAt(LocalDateTime.now(clock));
+        message.setClientRequestId(request.clientRequestId());
+        // The existing zone-less database column holds UTC for messages.
+        message.setCreatedAt(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
         messages.saveAndFlush(message);
         notifications.messageReceived(receiver,message.getId(),directory.identity(actor.getId()).fullName(),message.getSubject());
         audit.record("MESSAGE_SENT","MESSAGE",message.getId(),of(),of("created",true));
@@ -91,7 +93,7 @@ public class MessageService {
 
     private Item item(Message m,Long actor,Map<Long,Recipient> identities) {
         return new Item(m.getId(),identities.computeIfAbsent(m.getSender().getId(),directory::identity),
-            identities.computeIfAbsent(m.getReceiver().getId(),directory::identity),m.getSubject(),m.getText(),m.getCreatedAt(),
+            identities.computeIfAbsent(m.getReceiver().getId(),directory::identity),m.getSubject(),m.getText(),m.getCreatedAt().toInstant(ZoneOffset.UTC),
             m.isRead(),m.isImportant(),m.getReceiver().getId().equals(actor));
     }
     private AppUser actor(String login) {

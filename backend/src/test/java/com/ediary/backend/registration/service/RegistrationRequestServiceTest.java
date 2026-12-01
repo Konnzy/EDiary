@@ -36,6 +36,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -86,7 +88,7 @@ class RegistrationRequestServiceTest {
     }
 
     @Test
-    void submitsStudentRequestWithNormalizedContactData() {
+    void submitsStudentRequestWithoutRetainingPhoneFromOlderClients() {
         SchoolClass schoolClass = new SchoolClass();
         schoolClass.setId(5L);
         schoolClass.setNumber(9);
@@ -127,9 +129,20 @@ class RegistrationRequestServiceTest {
         assertThat(response.status()).isEqualTo(RegistrationStatus.PENDING);
         assertThat(saved.getEmail()).isEqualTo("student@example.com");
         assertThat(saved.getPatronymic()).isEqualTo("Романович");
-        assertThat(saved.getPhone()).isEqualTo("+380671234567");
+        assertThat(saved.getPhone()).isNull();
         assertThat(saved.getRequestedClass()).isSameAs(schoolClass);
         assertThat(saved.getTermsAcceptedAt()).isEqualTo(LocalDateTime.of(2026, 5, 24, 10, 0));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"TEACHER", "PARENT"})
+    void rejectsApplicationWithoutPhoneForTeacherAndParent(UserRole role) {
+        var request = adultRequest(role, LocalDate.of(1988, 5, 12), null);
+
+        assertThatThrownBy(() -> service.submit(request))
+            .isInstanceOfSatisfying(ApplicationException.class, exception ->
+                assertThat(exception.getCode()).isEqualTo("PHONE_REQUIRED"));
+        verify(registrationRequestRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -314,12 +327,16 @@ class RegistrationRequestServiceTest {
     }
 
     private CreateRegistrationRequest adultRequest(UserRole role, LocalDate birthDate) {
+        return adultRequest(role, birthDate, "+380671234567");
+    }
+
+    private CreateRegistrationRequest adultRequest(UserRole role, LocalDate birthDate, String phone) {
         return new CreateRegistrationRequest(
             "Олена",
             "Коваленко",
             null,
             "adult@example.com",
-            "+380671234567",
+            phone,
             birthDate,
             role,
             null,

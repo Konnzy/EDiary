@@ -38,7 +38,6 @@ class RegistrationRequestCsrfTest {
             "lastName": "Квітка-Основ’яненко",
             "patronymic": "",
             "email": "student@example.com",
-            "phone": "+380671234567",
             "birthDate": "2010-05-12",
             "role": "STUDENT",
             "requestedClassId": 5,

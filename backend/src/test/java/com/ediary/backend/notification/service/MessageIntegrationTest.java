@@ -112,6 +112,24 @@ class MessageIntegrationTest {
         mvc.perform(post("/api/messages").with(user(login("teacher")).roles("TEACHER")).with(csrf()).contentType("application/json").content("{}" )).andExpect(status().isBadRequest());
         mvc.perform(post("/api/messages/"+sent.id()+"/open").with(user(login("outsider")).roles("STUDENT")).with(csrf())).andExpect(status().isNotFound());
     }
+    @Test void messageTimeRemainsUtcWithANonUtcServerClock() throws Exception {
+        when(clock.getZone()).thenReturn(ZoneId.of("Europe/Amsterdam"));
+        var sent = messages.send(login("teacher"), new MessageDtos.Send(studentUser, "Час", "Текст", UUID.randomUUID()));
+        assertThat(sent.createdAt()).isEqualTo(Instant.parse("2026-10-20T10:00:00Z"));
+        assertThat(jdbc.queryForObject("select message_created_at from message where message_id=?",
+            LocalDateTime.class, sent.id())).isEqualTo(LocalDateTime.of(2026, 10, 20, 10, 0));
+
+        // The same database representation is also used for messages saved before the API returned a zone.
+        jdbc.update("update message set message_created_at=? where message_id=?",
+            LocalDateTime.of(2026, 10, 19, 22, 30), sent.id());
+        mvc.perform(get("/api/messages").param("folder", "inbox").with(user(login("student")).roles("STUDENT")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.messages.content[0].createdAt").value("2026-10-19T22:30:00Z"));
+        mvc.perform(post("/api/messages/" + sent.id() + "/open").with(user(login("student")).roles("STUDENT")).with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.createdAt").value("2026-10-19T22:30:00Z"));
+    }
+
     @Test void ordinaryEmailsAreOptInDurableDeduplicatedAndRespectOptOutBeforeDelivery() {
         when(email.isEnabled()).thenReturn(true);when(email.sendText(anyString(),anyString(),anyString())).thenReturn(true);
         jdbc.update("insert into user_notification_settings(user_id,grade_email_enabled,homework_email_enabled,homework_deadline_reminder_email_enabled,schedule_change_email_enabled,message_email_enabled) values (?,true,true,true,true,true)",studentUser);

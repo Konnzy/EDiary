@@ -37,6 +37,7 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [accessCode, setAccessCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showAccessCode, setShowAccessCode] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -172,22 +173,34 @@ export function AdminLoginPage() {
                 </Field>
 
                 <Field id={accessCodeId} label="Службовий код доступу">
-                  <IconInput icon={KeyRound}>
-                    <Input
-                      id={accessCodeId}
-                      name="accessCode"
-                      type="text"
-                      inputMode="text"
-                      autoComplete="one-time-code"
-                      value={accessCode}
-                      onChange={(event) => handleAccessCodeChange(event.target.value)}
-                      placeholder="XXX-XXX"
-                      maxLength={7}
-                      className={cn("pl-10", submitted && !isAccessCodeValid && "border-red-400 bg-red-50/30")}
-                      aria-invalid={Boolean(submitted && !isAccessCodeValid)}
-                      required
-                    />
-                  </IconInput>
+                  <div className="relative">
+                    <IconInput icon={KeyRound}>
+                      <Input
+                        id={accessCodeId}
+                        name="accessCode"
+                        type={showAccessCode ? "text" : "password"}
+                        inputMode="text"
+                        autoComplete="off"
+                        value={accessCode}
+                        onChange={(event) => handleAccessCodeChange(event.target.value)}
+                        placeholder="XXX-XXX"
+                        maxLength={7}
+                        className={cn("pl-10 pr-10", submitted && !isAccessCodeValid && "border-red-400 bg-red-50/30")}
+                        aria-invalid={Boolean(submitted && !isAccessCodeValid)}
+                        required
+                      />
+                    </IconInput>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setShowAccessCode((current) => !current)}
+                      className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 p-0 text-slate-400 hover:text-slate-600"
+                      aria-label={showAccessCode ? "Приховати службовий код" : "Показати службовий код"}
+                      aria-pressed={showAccessCode}
+                    >
+                      {showAccessCode ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                    </Button>
+                  </div>
                 </Field>
 
                 <Button type="submit" className="h-12 w-full rounded-md text-[0.95rem] font-bold" disabled={isLoading}>
