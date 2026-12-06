@@ -157,18 +157,18 @@ class AttendanceNotificationTest {
         time.set(time.get().plusSeconds(61));
         current(AttendanceStatus.ABSENT);
         when(email.isEnabled()).thenReturn(true);
-        when(email.sendText(anyString(), anyString(), anyString())).thenReturn(true);
+        when(email.sendWithAction(anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         sender.deliver(4L);
         sender.deliver(4L);
         assertThat(stored.get().isLastEmailedAbsent()).isTrue();
-        verify(email, times(1)).sendText(anyString(), anyString(), anyString());
+        verify(email, times(1)).sendWithAction(anyString(), anyString(), anyString(), anyString(), anyString());
         service.attendanceChanged(student, lesson, AttendanceStatus.ABSENT, AttendanceStatus.PRESENT);
         current(AttendanceStatus.PRESENT);
         assertThat(stored.get().getEmailKind()).isEqualTo("CORRECTION");
         assertThat(stored.get().isWithdrawn()).isFalse();
         sender.deliver(4L);
         sender.deliver(4L);
-        verify(email, times(2)).sendText(anyString(), anyString(), anyString());
+        verify(email, times(2)).sendWithAction(anyString(), anyString(), anyString(), anyString(), anyString());
         assertThat(stored.get().isLastEmailedAbsent()).isFalse();
     }
 

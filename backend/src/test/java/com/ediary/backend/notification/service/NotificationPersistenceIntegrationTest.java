@@ -139,7 +139,7 @@ class NotificationPersistenceIntegrationTest {
         when(clock.instant()).thenAnswer(call -> now.get());
         when(clock.getZone()).thenReturn(ZoneOffset.UTC);
         when(email.isEnabled()).thenReturn(true);
-        when(email.sendText(anyString(), anyString(), anyString())).thenReturn(true);
+        when(email.sendWithAction(anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         Long user = id("insert into app_user(user_login,user_email,user_password_hash,user_role) values ('notification.student','student@example.invalid','test','STUDENT') returning user_id");
         jdbc.update("insert into user_notification_settings(user_id,attendance_email_enabled) values (?,true)", user);
         Long teacherUser = id("insert into app_user(user_login,user_email,user_password_hash,user_role) values ('notification.teacher','teacher@example.invalid','test','TEACHER') returning user_id");
@@ -164,7 +164,7 @@ class NotificationPersistenceIntegrationTest {
         now.set(now.get().plusSeconds(61));
         sender.deliver(notification);
         sender.deliver(notification);
-        verify(email, times(1)).sendText(anyString(), anyString(), anyString());
+        verify(email, times(1)).sendWithAction(anyString(), anyString(), anyString(), anyString(), anyString());
         service.dismiss("notification.student", notification);
         assertThat(service.feed("notification.student").items()).isEmpty();
         assertThatThrownBy(() -> service.dismiss("notification.teacher", notification)).isInstanceOf(com.ediary.backend.common.error.ApplicationException.class);
@@ -172,7 +172,7 @@ class NotificationPersistenceIntegrationTest {
         tx.executeWithoutResult(status -> service.attendanceChanged(students.findById(student).orElseThrow(), lessons.findById(lesson).orElseThrow(), AttendanceStatus.ABSENT, AttendanceStatus.PRESENT));
         assertThat(service.feed("notification.student").unreadCount()).isEqualTo(1);
         sender.deliver(notification);
-        verify(email, times(2)).sendText(anyString(), anyString(), anyString());
+        verify(email, times(2)).sendWithAction(anyString(), anyString(), anyString(), anyString(), anyString());
         assertThat(jdbc.queryForObject("select count(*) from user_notification", Integer.class)).isEqualTo(1);
         tx.executeWithoutResult(status -> {
             var setting = preferences.findByUser_Id(user).orElseThrow();

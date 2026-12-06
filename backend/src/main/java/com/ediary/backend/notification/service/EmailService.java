@@ -2,7 +2,7 @@ package com.ediary.backend.notification.service;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
-import java.io.UnsupportedEncodingException;
+import org.springframework.core.io.ClassPathResource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +40,15 @@ public class EmailService {
     public boolean isEnabled() { return enabled; }
 
     public boolean sendText(String recipient, String subject, String body) {
+        return send(recipient, subject, body, body, null, null);
+    }
+
+    public boolean sendWithAction(String recipient, String subject, String body, String action, String url) {
+        String plainText = subject + "\n\n" + body + "\n\n" + action + ":\n" + url;
+        return send(recipient, subject, plainText, body, action, url);
+    }
+
+    private boolean send(String recipient, String subject, String plainText, String body, String action, String url) {
         if (!enabled) {
             log.warn("event=mail.skipped reason=disabled");
             return false;
@@ -52,13 +61,14 @@ public class EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
                 message,
-                false,
+                MimeMessageHelper.MULTIPART_MODE_RELATED,
                 StandardCharsets.UTF_8.name()
             );
             helper.setFrom(fromAddress, fromName);
             helper.setTo(recipient);
             helper.setSubject(subject);
-            helper.setText(body, false);
+            helper.setText(plainText, EmailTemplate.render(subject, body, action, url));
+            helper.addInline(EmailTemplate.LOGO_ID, new ClassPathResource("mail/ediary-logo.png"), "image/png");
             if ("gmail-api".equalsIgnoreCase(provider)) {
                 gmailApiMailSender.send(message);
             } else {

@@ -70,13 +70,13 @@ public class NotificationEmailSender {
         String action=switch(item.getCategory()) {
             case "SCHEDULE", "CLASS_SCHEDULE" -> "Переглянути розклад";
             case "MESSAGE" -> "Прочитати повідомлення";
+            case "GRADE" -> "Переглянути оцінку";
             case "HOMEWORK", "HOMEWORK_DEADLINE" -> "Переглянути домашнє завдання";
             case "CLASS_ROSTER", "PROLONGED_ABSENCE" -> "Переглянути дані класу";
             default -> "Переглянути деталі";
         };
-        String letter=title+"\n\n"+content
-            +"\n\n"+action+":\n"+frontendUrl.replaceAll("/+$", "")+"/"+item.getTarget();
-        if (email.sendText(item.getRecipient().getEmail(), title, letter)) {
+        String url = frontendUrl.replaceAll("/+$", "") + "/" + item.getTarget();
+        if (email.sendWithAction(item.getRecipient().getEmail(), title, content, action, url)) {
             if (absenceNotice) item.setLastEmailedAbsent("ABSENCE".equals(kind));
             item.setEmailKind(null);
             item.setEmailDueAt(null);

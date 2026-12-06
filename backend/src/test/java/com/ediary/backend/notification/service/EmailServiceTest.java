@@ -3,7 +3,11 @@ package com.ediary.backend.notification.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import jakarta.mail.Multipart;
 import jakarta.mail.Session;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import org.mockito.ArgumentCaptor;
 import jakarta.mail.internet.MimeMessage;
 import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,17 +34,55 @@ class EmailServiceTest {
 
     @Test
     void gmailModeNeverSendsUsingSmtp() throws Exception {
-        assertTrue(service.sendText("teacher@example.com", "Доступ", "Лист"));
-        verify(gmail).send(any(MimeMessage.class));
+        String url = "https://ediary.example/parent/subjects?childId=1&tab=grades";
+        assertTrue(service.sendWithAction("parent@example.com", "Оцінку змінено: з 9 на 8 із 12",
+            "Предмет: Алгебра\nУчень: <script>Тест</script>", "Переглянути оцінку", url));
+        var sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(gmail).send(sent.capture());
         verify(smtp, never()).send(any(MimeMessage.class));
+
+        MimeMessage message = roundTrip(sent.getValue());
+        Multipart related = (Multipart) message.getContent();
+        assertTrue(message.isMimeType("multipart/related"));
+        Multipart alternative = (Multipart) related.getBodyPart(0).getContent();
+        assertTrue(related.getBodyPart(0).isMimeType("multipart/alternative"));
+        assertTrue(alternative.getBodyPart(0).isMimeType("text/plain"));
+        String plain = (String) alternative.getBodyPart(0).getContent();
+        assertTrue(plain.contains("Оцінку змінено: з 9 на 8 із 12"));
+        assertTrue(plain.contains(url));
+        assertTrue(alternative.getBodyPart(1).isMimeType("text/html"));
+        String html = (String) alternative.getBodyPart(1).getContent();
+        assertTrue(html.contains("Попередня оцінка"));
+        assertTrue(html.contains("Нова оцінка"));
+        assertTrue(html.contains("href=\"" + url.replace("&", "&amp;") + "\""));
+        assertTrue(html.contains("&lt;script&gt;Тест&lt;/script&gt;"));
+        assertFalse(html.contains("<script>"));
+        assertEquals("<ediary-logo>", related.getBodyPart(1).getHeader("Content-ID")[0]);
+        assertTrue(related.getBodyPart(1).isMimeType("image/png"));
     }
 
     @Test
     void smtpModeStillWorks() throws Exception {
         ReflectionTestUtils.setField(service, "provider", "smtp");
         assertTrue(service.sendText("teacher@example.com", "Доступ", "Лист"));
-        verify(smtp).send(any(MimeMessage.class));
+        var sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(smtp).send(sent.capture());
         verifyNoInteractions(gmail);
+
+        Multipart related = (Multipart) roundTrip(sent.getValue()).getContent();
+        Multipart alternative = (Multipart) related.getBodyPart(0).getContent();
+        assertEquals("Лист", alternative.getBodyPart(0).getContent());
+        String html = (String) alternative.getBodyPart(1).getContent();
+        assertTrue(html.contains("Електронний щоденник"));
+        assertTrue(html.contains("Лист"));
+        assertFalse(html.contains("<a href="));
+    }
+
+    private static MimeMessage roundTrip(MimeMessage message) throws Exception {
+        message.saveChanges();
+        var bytes = new ByteArrayOutputStream();
+        message.writeTo(bytes);
+        return new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(bytes.toByteArray()));
     }
 
     @Test

@@ -131,7 +131,7 @@ class MessageIntegrationTest {
     }
 
     @Test void ordinaryEmailsAreOptInDurableDeduplicatedAndRespectOptOutBeforeDelivery() {
-        when(email.isEnabled()).thenReturn(true);when(email.sendText(anyString(),anyString(),anyString())).thenReturn(true);
+        when(email.isEnabled()).thenReturn(true);when(email.sendWithAction(anyString(),anyString(),anyString(),anyString(),anyString())).thenReturn(true);
         jdbc.update("insert into user_notification_settings(user_id,grade_email_enabled,homework_email_enabled,homework_deadline_reminder_email_enabled,schedule_change_email_enabled,message_email_enabled) values (?,true,true,true,true,true)",studentUser);
         var tx=new TransactionTemplate(transactions);
         for(String category:List.of("GRADE","HOMEWORK","HOMEWORK_DEADLINE","SCHEDULE")) {
@@ -142,12 +142,12 @@ class MessageIntegrationTest {
         var ids=jdbc.queryForList("select notification_id from user_notification where recipient_id=?",Long.class,studentUser);
         assertThat(ids).hasSize(5);
         for(long id:ids){sender.deliver(id);sender.deliver(id);}
-        verify(email,times(5)).sendText(anyString(),anyString(),contains("/student/"));
+        verify(email,times(5)).sendWithAction(anyString(),anyString(),anyString(),anyString(),contains("/student/"));
         tx.executeWithoutResult(s->notifications.forStudent(students.findById(studentId).orElseThrow(),"GRADE","Тест","Друга подія",prefix+"second"));
         jdbc.update("update user_notification_settings set grade_email_enabled=false where user_id=?",studentUser);
         long queued=id("select notification_id from user_notification where recipient_id=? and event_key=?",studentUser,prefix+"second");
         sender.deliver(queued);
-        verify(email,times(5)).sendText(anyString(),anyString(),anyString());
+        verify(email,times(5)).sendWithAction(anyString(),anyString(),anyString(),anyString(),anyString());
         assertThat(jdbc.queryForObject("select email_due_at from user_notification where notification_id=?",LocalDateTime.class,queued)).isNull();
         assertThat(messages.list(login("student"),"inbox",0).messages().content().getFirst().id()).isEqualTo(notice.id());
     }
@@ -158,7 +158,7 @@ class MessageIntegrationTest {
         assertThat(notifications.feed(login("student")).items()).isEmpty();
     }
     @Test void emailUsesFullSnapshotWhileInAppPreviewRemainsBounded() {
-        when(email.isEnabled()).thenReturn(true);when(email.sendText(anyString(),anyString(),anyString())).thenReturn(true);
+        when(email.isEnabled()).thenReturn(true);when(email.sendWithAction(anyString(),anyString(),anyString(),anyString(),anyString())).thenReturn(true);
         jdbc.update("insert into user_notification_settings(user_id,homework_email_enabled) values (?,true)",studentUser);
         String fullText="Предмет: Інформатика\nТермін виконання: 04.11.2026\nЗавдання:\n"+"А".repeat(1200);
         new TransactionTemplate(transactions).executeWithoutResult(s->notifications.forStudent(students.findById(studentId).orElseThrow(),"HOMEWORK","Домашнє завдання оновлено",fullText,prefix+"long"));
@@ -166,7 +166,9 @@ class MessageIntegrationTest {
         assertThat(jdbc.queryForObject("select length(body) from user_notification where notification_id=?",Integer.class,notice)).isLessThanOrEqualTo(500);
         assertThat(jdbc.queryForObject("select email_body from user_notification where notification_id=?",String.class,notice)).contains(fullText,"Учень:","Клас:");
         sender.deliver(notice);
-        verify(email).sendText(anyString(),eq("Домашнє завдання оновлено"),argThat(body->!body.contains(fullText)&&body.contains("04.11.2026")&&body.contains("Переглянути домашнє завдання:")&&!body.contains("Дата події:")&&body.length()<600));
+        verify(email).sendWithAction(anyString(), eq("Домашнє завдання оновлено"), argThat(body ->
+            !body.contains(fullText) && body.contains("04.11.2026") && !body.contains("Дата події:") && body.length() < 600),
+            eq("Переглянути домашнє завдання"), anyString());
     }
     @Test void concurrentRetryCreatesOneMessageAndMailboxHasStablePagination() throws Exception {
         var request=new MessageDtos.Send(studentUser,"Повтор","Текст",UUID.randomUUID());
@@ -256,7 +258,7 @@ class MessageIntegrationTest {
     }
     @Test void gradeDeletionNotifiesStudentAndParentAndHonorsEmailOptIn() {
         when(email.isEnabled()).thenReturn(true);
-        when(email.sendText(anyString(),anyString(),anyString())).thenReturn(true);
+        when(email.sendWithAction(anyString(),anyString(),anyString(),anyString(),anyString())).thenReturn(true);
         jdbc.update("insert into user_notification_settings(user_id,grade_email_enabled) values (?,true),(?,false)",studentUser,parentUser);
         new TransactionTemplate(transactions).executeWithoutResult(s->notifications.forStudent(students.findById(studentId).orElseThrow(),
             "GRADE","Оцінку видалено: 11 із 12","Предмет: Інформатика\nТип роботи: Класна робота\nОцінку видалено: 11 із 12",null));
@@ -267,10 +269,9 @@ class MessageIntegrationTest {
             assertThat(item.target()).startsWith(role+"/subjects");
             sender.deliver(item.id());
         }
-        verify(email).sendText(org.mockito.ArgumentMatchers.eq(login("student")+"@example.invalid"),
-            org.mockito.ArgumentMatchers.eq("Оцінку видалено: 11 із 12"),org.mockito.ArgumentMatchers.argThat(letter->
-                letter.startsWith("Оцінку видалено: 11 із 12\n")&&letter.indexOf("Оцінку видалено:")==letter.lastIndexOf("Оцінку видалено:")));
-        verify(email,times(1)).sendText(anyString(),anyString(),anyString());
+        verify(email).sendWithAction(eq(login("student")+"@example.invalid"), eq("Оцінку видалено: 11 із 12"),
+            argThat(body -> !body.contains("Оцінку видалено:")), eq("Переглянути оцінку"), anyString());
+        verify(email,times(1)).sendWithAction(anyString(),anyString(),anyString(),anyString(),anyString());
     }
 
     @Test void assessmentPoliciesPreserveMarksAndApplyToJournalAndLearnerResults() throws Exception {
@@ -782,11 +783,11 @@ class MessageIntegrationTest {
     @Test void adminCanRecoverPasswordByEmailAndStillNeedsAccessCodeToSignIn() throws Exception {
         administrator("recovery");
         String address=login("recovery")+"@example.invalid";
-        when(email.sendText(eq(address),anyString(),anyString())).thenReturn(true);
+        when(email.sendWithAction(eq(address),anyString(),anyString(),anyString(),anyString())).thenReturn(true);
         mvc.perform(post("/api/auth/password/forgot").with(csrf()).contentType("application/json")
             .content("{\"email\":\""+address+"\"}")).andExpect(status().isOk());
         var body=org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(email,timeout(5000)).sendText(eq(address),anyString(),body.capture());
+        verify(email,timeout(5000)).sendWithAction(eq(address),anyString(),anyString(),eq("Встановити новий пароль"),body.capture());
         var link=java.util.regex.Pattern.compile("/admin/reset-password\\?token=([A-Za-z0-9_-]{43})").matcher(body.getValue());
         assertThat(link.find()).isTrue();
         String reset="{\"token\":\""+link.group(1)+"\",\"newPassword\":\"Recovered!2026\"}";

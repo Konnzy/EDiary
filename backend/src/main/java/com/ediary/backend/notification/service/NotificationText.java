@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 public final class NotificationText {
     private static final java.util.regex.Pattern LEGACY_ATTENDANCE = java.util.regex.Pattern.compile(
         "^(.+?) · (\\d{4}-\\d{2}-\\d{2}|\\d{2}\\.\\d{2}\\.\\d{4})(?: · (.*))?$");
-    private static final java.util.regex.Pattern GRADE_NOTICE = java.util.regex.Pattern.compile(
+    static final java.util.regex.Pattern GRADE_NOTICE = java.util.regex.Pattern.compile(
         "^(Оцінка|Нова оцінка|Оцінку змінено|Оцінку видалено):\\s*(?:(?:з\\s+)?(\\d+)\\s*(?:→|на)\\s*)?(\\d+)(?:\\s+із\\s+12)?\\s*$");
     private static final java.util.regex.Pattern SCHEDULE_SLOT = java.util.regex.Pattern.compile(
         "^(понеділок|вівторок|середа|четвер|п[’']ятниця|субота|неділя), \\d+-й урок$",

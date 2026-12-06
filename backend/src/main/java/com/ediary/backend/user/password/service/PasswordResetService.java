@@ -78,12 +78,13 @@ public class PasswordResetService {
         });
         if (link != null) {
             // Send only after the token transaction has committed.
-            boolean sent = email.sendText(normalized, "Відновлення пароля електронного щоденника",
-                "Для встановлення нового пароля відкрийте посилання:\n\n"
-                + frontendUrl + (link.administrator() ? "/admin/reset-password?token=" : "/reset-password?token=")
-                + link.token()
-                + "\n\nПосилання діє 30 хвилин і може бути використане лише один раз."
-                + "\nЯкщо ви не запитували зміну пароля, проігноруйте цей лист.");
+            String url = frontendUrl + (link.administrator() ? "/admin/reset-password?token=" : "/reset-password?token=")
+                + link.token();
+            boolean sent = email.sendWithAction(normalized, "Відновлення пароля електронного щоденника",
+                "Налаштуйте новий пароль за посиланням у цьому листі.\n"
+                + "Посилання діє 30 хвилин і може бути використане лише один раз.\n"
+                + "Якщо ви не запитували зміну пароля, проігноруйте цей лист.",
+                "Встановити новий пароль", url);
             if (!sent) tokens.deleteByTokenHash(hash(link.token()));
         }
     }

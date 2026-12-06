@@ -58,13 +58,14 @@ class PasswordResetServiceTest {
     @Test
     void storesOnlyHashAndSendsCommittedTokenInLink() {
         when(users.findByEmailForUpdate("student@example.com")).thenReturn(Optional.of(user));
-        when(email.sendText(anyString(), anyString(), anyString())).thenReturn(true);
+        when(email.sendWithAction(anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         service.request("student@example.com");
-        var body = org.mockito.ArgumentCaptor.forClass(String.class);
+        var url = org.mockito.ArgumentCaptor.forClass(String.class);
         var order = inOrder(manager, email);
         order.verify(manager).commit(transaction);
-        order.verify(email).sendText(eq("student@example.com"), anyString(), body.capture());
-        String raw = body.getValue().split("token=")[1].split("\n")[0];
+        order.verify(email).sendWithAction(eq("student@example.com"), anyString(), contains("30 хвилин"),
+            eq("Встановити новий пароль"), url.capture());
+        String raw = url.getValue().split("token=")[1];
         assertThat(raw).matches("[A-Za-z0-9_-]{43}");
         var savedToken = org.mockito.ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokens).save(savedToken.capture());
